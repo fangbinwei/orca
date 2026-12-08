@@ -95,6 +95,24 @@ export function getTerminalPathRowEnd(rowText: string): 'path' | 'drive' | null 
   return /(?:^|[\s([{"'`•*>])[A-Za-z]:$/.test(rowText) ? 'drive' : null
 }
 
+/** The path match that starts on a hard-wrapped first row and runs past `boundary` into the next row. */
+export function findTerminalPathMatchAcross(
+  text: string,
+  firstRowEnd: number,
+  boundary: number
+): { startIndex: number; endIndex: number } | null {
+  for (const match of text.matchAll(WINDOWS_HOST_LOCAL_PATH_REGEX)) {
+    const startIndex = match.index ?? 0
+    const endIndex = startIndex + match[0].length
+    if (startIndex < firstRowEnd && endIndex > boundary) {
+      return isInsideUriScheme(text, { text: match[0], startIndex, endIndex })
+        ? null
+        : { startIndex, endIndex }
+    }
+  }
+  return null
+}
+
 /** Separator paths plus their spaced extensions, ported from VS Code TerminalLocalLinkDetector. */
 function detectLocalPathLinks(
   lineText: string,

@@ -1,8 +1,4 @@
-import {
-  extractTerminalFileLinkReadings,
-  getTerminalPathRowEnd,
-  type ParsedTerminalFileLink
-} from './terminal-links'
+import { findTerminalPathMatchAcross, getTerminalPathRowEnd } from './terminal-links'
 import type {
   TerminalLinkBuffer,
   TerminalLinkBufferLine,
@@ -216,19 +212,18 @@ export function buildHardWrappedPathLogicalLineCandidates(
       text += next.text
       rows.push({ row: next, y })
       previous = next
-      // Single-row path rules decide the join, so a path reads the same wrapped or not.
-      const link = findLinkAcrossRows(text, start.text.length, boundary)
-      if (!link) {
+      // Why: the single-row path pattern decides the join, so a path reads the same wrapped or not.
+      const match = findTerminalPathMatchAcross(text, start.text.length, boundary)
+      if (!match) {
         break
       }
       if (y >= currentY) {
-        candidates.push(sliceHardWrappedRows(rows, link.startIndex, link.endIndex))
+        // Why: after a space, keep the row's text so callers still read a spaced path leftward;
+        // glued text (`[`, `：`) starts the path, as markdown labels and CJK prose do.
+        const sliceStart = /\s/.test(text[match.startIndex - 1] ?? ' ') ? 0 : match.startIndex
+        candidates.push(sliceHardWrappedRows(rows, sliceStart, match.endIndex))
       }
-      // Why: a path the link reading trims (`b.md.`) ends a sentence, so the next row is prose.
-      rowEnd =
-        link.endIndex === text.length || text.slice(link.endIndex) === ':'
-          ? getTerminalPathRowEnd(text)
-          : null
+      rowEnd = getTerminalPathRowEnd(text)
     }
   }
 
@@ -247,17 +242,7 @@ function continuesHardWrappedPath(
   ) {
     return false
   }
-  return previousEnd === 'path' || row.text.startsWith('\\')
-}
-
-function findLinkAcrossRows(
-  text: string,
-  firstRowEnd: number,
-  boundary: number
-): ParsedTerminalFileLink | null {
-  // Why: the Windows reading keeps a wrapped `/E:/…` drive; callers re-read the line for their own host.
-  const links = extractTerminalFileLinkReadings(text, true).links
-  return links.find((link) => link.startIndex < firstRowEnd && link.endIndex > boundary) ?? null
+  return previousEnd === 'path' || /^[\\/]/.test(row.text)
 }
 
 function sliceHardWrappedRows(

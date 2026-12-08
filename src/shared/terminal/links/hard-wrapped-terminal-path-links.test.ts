@@ -2,7 +2,7 @@ import { Terminal } from '@xterm/headless'
 import { afterEach, describe, expect, it } from 'vitest'
 import { findTerminalFileLinksAtBufferPosition } from './terminal-link-buffer-hit-testing'
 
-const COLS = 48
+const COLS = 80
 const terminals: Terminal[] = []
 
 afterEach(() => {
@@ -48,13 +48,9 @@ describe('hard-wrapped terminal path links', () => {
       expected: '/Users/alice/产品文档/2025年度用户调研/访谈记录汇总.md'
     },
     {
-      name: 'path across three rows',
-      rows: [
-        'saved /home/alice/项目/季度报告/very-long',
-        '  -目录名/another-segment/第三',
-        '  部分.md'
-      ],
-      expected: '/home/alice/项目/季度报告/very-long-目录名/another-segment/第三部分.md'
+      name: 'path across three rows split after an extension dot',
+      rows: ['见 /Users/alice/文档/很长', '  的目录/子目录/文件.', '  md'],
+      expected: '/Users/alice/文档/很长的目录/子目录/文件.md'
     },
     {
       name: 'line suffix split after its colon',
