@@ -73,6 +73,28 @@ function isInsideUriScheme(lineText: string, range: DetectedTerminalFileLinkRang
   )
 }
 
+/** How a hard-wrapped row's last path runs into its end: `path`, or a bare drive (`C:`) whose root starts the next row. */
+export function getTerminalPathRowEnd(rowText: string): 'path' | 'drive' | null {
+  if (hasPathSeparator(rowText)) {
+    let last: RegExpMatchArray | null = null
+    for (const match of rowText.matchAll(WINDOWS_HOST_LOCAL_PATH_REGEX)) {
+      last = match
+    }
+    const startIndex = last?.index ?? 0
+    const endIndex = last ? startIndex + last[0].length : -1
+    // Why: a row may end between `a.ts:` and its line number.
+    if (
+      last &&
+      (endIndex === rowText.length || rowText.slice(endIndex) === ':') &&
+      !isInsideUriScheme(rowText, { text: last[0], startIndex, endIndex })
+    ) {
+      return 'path'
+    }
+  }
+  // Why: only a standalone drive letter; `main.c:` and `Note:` end in a word.
+  return /(?:^|[\s([{"'`•*>])[A-Za-z]:$/.test(rowText) ? 'drive' : null
+}
+
 /** Separator paths plus their spaced extensions, ported from VS Code TerminalLocalLinkDetector. */
 function detectLocalPathLinks(
   lineText: string,
