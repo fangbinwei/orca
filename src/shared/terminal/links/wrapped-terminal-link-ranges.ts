@@ -203,12 +203,16 @@ export function buildHardWrappedPathLogicalLineCandidates(
     const rows = [{ row: start, y: startY }]
     let text = start.text
     let previous = start
+    let boundary = text.length
     for (let y = startY + 1; rowEnd && y < startY + maxRows; y++) {
       const next = readRow(y)
       if (!next || !continuesHardWrappedPath(previous, next, rowEnd)) {
         break
       }
-      const boundary = text.length
+      // Why: a soft-wrapped row belongs to the row before it; the path must cross a hard wrap.
+      if (!next.isWrapped) {
+        boundary = text.length
+      }
       text += next.text
       rows.push({ row: next, y })
       previous = next
@@ -217,7 +221,14 @@ export function buildHardWrappedPathLogicalLineCandidates(
       if (!match) {
         break
       }
-      if (y >= currentY) {
+      // Why: a path at the row edge may go on in a soft-wrapped next row (`#L10` + `abc`), so
+      // read it once that row is joined.
+      const following = y + 1 < startY + maxRows ? readRow(y + 1) : null
+      const runsIntoSoftWrap =
+        match.endIndex === text.length &&
+        following?.isWrapped === true &&
+        continuesHardWrappedPath(next, following, 'path')
+      if (y >= currentY && !runsIntoSoftWrap) {
         // Why: after a space, keep the row's text so callers still read a spaced path leftward;
         // glued text (`[`, `：`) starts the path, as markdown labels and CJK prose do.
         const sliceStart = /\s/.test(text[match.startIndex - 1] ?? ' ') ? 0 : match.startIndex

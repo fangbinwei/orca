@@ -77,4 +77,19 @@ describe('hard-wrapped terminal path links', () => {
     expect(pathsAt(terminal, 1, cells[0])).toContain('/tmp/产物/final-排版.html')
     expect(pathsAt(terminal, 1, cells.at(-1)!)).toEqual(['/tmp/产物/draft.md'])
   })
+
+  it('reads a row-edge #L fragment together with its soft-wrapped rest', async () => {
+    // Why: `#L10abc` is no line fragment, so the path ends at `file.ts`, as it does on one row.
+    const tail = `${'x'.repeat(COLS - 2 - '/file.ts#L10'.length)}/file.ts`
+    const terminal = await writeRows(['见 src/很长的目录', `  ${tail}#L10abc)`])
+    expect(terminal.buffer.active.getLine(2)?.isWrapped).toBe(true)
+    for (const [y, x] of [
+      [0, contentCells(terminal, 0).at(-1)!],
+      [1, 2]
+    ]) {
+      const paths = pathsAt(terminal, y, x)
+      expect(paths).toContain(`src/很长的目录${tail}`)
+      expect(paths.filter((path) => path.endsWith(':10'))).toEqual([])
+    }
+  })
 })
